@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root { --primary: #0284c7; --bg: #ffffff; --text: #0f172a; }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Prompt', sans-serif; }
+  body, html { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); }
+  #map { width: 100%; height: 100%; }
+  .top-wrap { position: fixed; top: 12px; left: 12px; right: 12px; z-index: 999; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .top-wrap > * { pointer-events: auto; }
+  .header { background: rgba(255,255,255,0.92); backdrop-filter: blur(12px); padding: 10px 16px; border-radius: 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 10px 25px rgba(0,0,0,0.12); }
+  .header h1 { font-size: 1rem; font-weight: 700; }
+  .header p { font-size: 0.75rem; opacity: 0.75; }
+  .bar { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .bar::-webkit-scrollbar { display: none; }
+  .pill { flex: 0 0 auto; background: rgba(255,255,255,0.94); backdrop-filter: blur(12px); padding: 7px 12px; border-radius: 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 16px rgba(0,0,0,0.1); border: 1px solid rgba(148,163,184,0.25); font-size: 0.82rem; font-weight: 600; }
+  .pill:hover { border-color: var(--primary); }
+  .m-combo { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 3px; background: var(--bg); border-radius: 999px; border: 2px solid #fff; box-shadow: 0 6px 16px rgba(0,0,0,0.3); white-space: nowrap; cursor: pointer; }
+  .m-num { width: 28px; height: 28px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+  .m-img { width: 26px; height: 26px; border-radius: 7px; object-fit: cover; }
+  .right-tip { position: fixed; z-index: 1200; width: 275px; max-width: calc(100vw - 115px); background: var(--bg); color: var(--text); border-radius: 16px; overflow: hidden; box-shadow: 0 18px 36px rgba(0,0,0,0.28); border: 1px solid rgba(148,163,184,0.25); display: none; }
+  .right-tip.show { display: block; }
+  .tip-x { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%; border: none; background: rgba(15,23,42,0.65); color: #fff; cursor: pointer; font-size: 13px; }
+  .btn-go { display: block; text-align: center; padding: 9px; background: var(--primary); color: #fff !important; text-decoration: none; border-radius: 10px; font-weight: 600; font-size: 0.85rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="top-wrap">
+  <div class="header">
+    <div><h1>BKHC-CENTER APPS</h1><p>เลือกสาขาบนแผนที่เพื่อเข้าสู่ระบบบริหารจัดการ</p></div>
+    <button onclick="resetView()" style="padding:7px 12px;border-radius:10px;border:none;background:var(--primary);color:#fff;cursor:pointer;font-size:0.8rem;">ทุกสาขา</button>
+  </div>
+  <div class="bar" id="bar"></div>
+</div>
+<div id="rightTip" class="right-tip"></div>
+<div id="map"></div>
+<script>
+  const DATA = {"settings":{"centerLng":100.5,"uiTheme":"light","defaultZoom":10,"accentColor":"#38bdf8","mapStyle":"satellite","primaryColor":"#0284c7","appSubtitle":"เลือกสาขาบนแผนที่เพื่อเข้าสู่ระบบบริหารจัดการ","adminPin":1234,"centerLat":13.7,"appTitle":"BKHC-CENTER APPS"},"branches":[{"lng":100.446745,"markerColor":"#0284c7","linkTarget":"_top","active":true,"description":"ศูนย์ดูแลผู้สูงอายุและฟื้นฟูผู้ป่วย สาขาหลักบางขุนเทียน","photoUrl":"","zone":"เทียนทะเล7","linkUrl":"https://sites.google.com/","name":"สาขาบางขุนเทียน","iconUrl":"https://lh3.googleusercontent.com/d/1g5r--6RWVeHTeSeveO9V9RY2jK-_lQaI","id":"BR-01","lat":13.630118,"status":"เปิดให้บริการ"},{"lng":100.206293,"markerColor":"#0ea5e9","linkTarget":"_top","description":"ศูนย์ดูแลผู้สูงอายุ บรรยากาศร่มรื่น ใกล้ชิดธรรมชาติ","active":true,"photoUrl":"https://lh3.googleusercontent.com/d/1BQW9cTUhIGx-gGuywFfw4d5f4yfzbEtI","zone":"โซนสมุทรสาคร - กระทุ่มแบน","linkUrl":"https://sites.google.com/","name":"สาขากระทุ่มแบน","id":"BR-02","iconUrl":"https://lh3.googleusercontent.com/d/1vhBXo1m1Do5VzIFaS3VhsmhCStU_h4jW","lat":13.665647,"status":"เปิดให้บริการ"},{"markerColor":"#2563eb","lng":100.33544,"linkTarget":"_top","description":"ศูนย์ดูแลผู้สูงอายุ พุทธมณฑลสาย 4 แห่งที่ 1","active":true,"photoUrl":"","zone":"โซนพุทธมณฑล - ศาลายา","linkUrl":"https://sites.google.com/","name":"สาขาพุทธมณฑลสาย 4 (สาขา 1)","iconUrl":"https://lh3.googleusercontent.com/d/19R47iRJfohWTwU8fz571p_6XaI7arK9o","id":"BR-03","lat":13.74536,"status":"เปิดให้บริการ"},{"lng":100.336134,"markerColor":"#3b82f6","linkTarget":"_top","description":"ศูนย์ดูแลผู้สูงอายุ พุทธมณฑลสาย 4 แห่งที่ 2","active":true,"photoUrl":"","zone":"โซนพุทธมณฑล - เพชรเกษม","linkUrl":"https://sites.google.com/","name":"สาขาพุทธมณฑลสาย 4 (สาขา 2)","id":"BR-04","iconUrl":"https://lh3.googleusercontent.com/d/1TVQbtRzQaXkfw9xcVyQD84N23OaeB4P_","lat":13.745198,"status":"เปิดให้บริการ"},{"lng":100.820187,"markerColor":"#0d9488","linkTarget":"_top","active":true,"description":"ศูนย์ดูแลผู้สูงอายุ โซนตะวันออก ใกล้สนามบินสุวรรณภูมิ","photoUrl":"","zone":"โซนลาดกระบัง - สุวรรณภูมิ","name":"สาขาสุวรรณภูมิ","linkUrl":"https://sites.google.com/","iconUrl":"https://lh3.googleusercontent.com/d/1i9nV5Ool1j17kFYWayGa5LAcTLOhihHh","id":"BR-05","lat":13.664972,"status":"เปิดให้บริการ"}]};
+  const TILES = {
+    light: 'https:
+    dark: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    satellite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+  };
+  const map = L.map('map', { zoomControl: false }).setView([13.7, 100.5], 10);
+  L.tileLayer(TILES[DATA.settings.mapStyle || 'light'], { maxZoom: 19 }).addTo(map);
+  const layerGroup = L.layerGroup().addTo(map);
+  const validItems = [];
+  const bar = document.getElementById('bar');
+  const tipEl = document.getElementById('rightTip');
+  let activeIdx = null, activeLatLng = null;
+
+  function hideTip() { activeIdx = null; activeLatLng = null; tipEl.classList.remove('show'); }
+  function placeTip() {
+    if (!tipEl.classList.contains('show') || !activeLatLng) return;
+    const pt = map.latLngToContainerPoint(activeLatLng);
+    const w = tipEl.offsetWidth || 275, h = tipEl.offsetHeight || 250;
+    let left = pt.x + 52;
+    if (left + w > window.innerWidth - 12) left = Math.max(12, pt.x - 52 - w);
+    let top = pt.y - h / 2;
+    top = Math.max(120, Math.min(top, Math.max(120, window.innerHeight - h - 14)));
+    tipEl.style.left = Math.round(left) + 'px';
+    tipEl.style.top = Math.round(top) + 'px';
+  }
+  function openTip(idx, latlng) {
+    const b = DATA.branches[idx]; if (!b) return;
+    activeIdx = idx; activeLatLng = latlng;
+    const num = idx + 1, color = b.markerColor || DATA.settings.primaryColor || '#0284c7';
+    const tipSrc = b.photoUrl || b.iconUrl || '';
+    const img = tipSrc ? '<img src="'+tipSrc+'" style="width:100%;height:125px;object-fit:cover;display:block;" referrerpolicy="no-referrer">' : '';
+    tipEl.innerHTML = '<button class="tip-x" onclick="hideTip()">×</button>' + img + '<div style="padding:14px;"><span style="font-size:0.7rem;padding:2px 8px;border-radius:99px;background:rgba(2,132,199,0.15);color:'+color+';font-weight:600;">'+(b.status||'เปิดให้บริการ')+'</span><h3 style="font-size:1rem;margin:5px 0 2px;">'+num+'. '+b.name+'</h3><div style="font-size:0.75rem;opacity:0.7;margin-bottom:6px;">📍 '+(b.zone||'')+'</div><p style="font-size:0.8rem;opacity:0.85;line-height:1.4;">'+(b.description||'')+'</p><a href="'+(b.linkUrl||'#')+'" target="'+(b.linkTarget||'_top')+'" class="btn-go" style="background:'+color+';">เข้าสู่ระบบสาขานี้ ➔</a></div>';
+    tipEl.classList.add('show');
+    placeTip();
+  }
+  map.on('click', hideTip);
+
+  DATA.branches.forEach((b, i) => {
+    const lat = parseFloat(b.lat), lng = parseFloat(b.lng);
+    if (!isNaN(lat) && !isNaN(lng)) validItems.push({ b, i, lat, lng });
+  });
+  const bounds = validItems.map(v => [v.lat, v.lng]);
+
+  function getShiftedPositions(list) {
+    const RADIUS_PX = 128, SHIFT_PX = 104;
+    const pts = list.map(it => ({ ...it, pt: map.latLngToLayerPoint([it.lat, it.lng]), ox: 0, oy: 0, shifted: false }));
+    const seen = new Set();
+    for (let i = 0; i < pts.length; i++) {
+      if (seen.has(i)) continue;
+      const grp = [i]; seen.add(i);
+      for (let j = i + 1; j < pts.length; j++) {
+        if (!seen.has(j) && pts[i].pt.distanceTo(pts[j].pt) < RADIUS_PX) { grp.push(j); seen.add(j); }
+      }
+      if (grp.length > 1) {
+        if (grp.length === 2) {
+          pts[grp[0]].ox = -68; pts[grp[0]].oy = -46; pts[grp[0]].shifted = true;
+          pts[grp[1]].ox = 68;  pts[grp[1]].oy = 46;  pts[grp[1]].shifted = true;
+        } else {
+          const rad = Math.max(SHIFT_PX, grp.length * 28);
+          grp.forEach((idx, k) => {
+            const ang = (-Math.PI / 2) + (2 * Math.PI * k) / grp.length;
+            pts[idx].ox = Math.cos(ang) * rad;
+            pts[idx].oy = Math.sin(ang) * (rad * 0.78);
+            pts[idx].shifted = true;
+          });
+        }
+      }
+    }
+    return pts.map(p => ({ ...p, pos: map.layerPointToLatLng(L.point(p.pt.x + p.ox, p.pt.y + p.oy)) }));
+  }
+
+  const posMap = {};
+  function drawMarkers() {
+    layerGroup.clearLayers();
+    const positioned = getShiftedPositions(validItems);
+    positioned.forEach(obj => {
+      const { b, i, lat, lng, pos, shifted } = obj;
+      const num = i + 1;
+      const color = b.markerColor || DATA.settings.primaryColor || '#0284c7';
+      posMap[i] = pos;
+      if (activeIdx === i) activeLatLng = pos;
+      if (shifted) {
+        L.circleMarker([lat, lng], { radius: 5, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 }).addTo(layerGroup);
+        L.polyline([[lat, lng], pos], { color, weight: 2, opacity: 0.9, dashArray: '4,4' }).addTo(layerGroup);
+      }
+      const miniSrc = b.iconUrl || b.photoUrl || '';
+      const html = '<div class="m-combo" style="border-color:'+color+'"><div class="m-num" style="background:'+color+'">'+num+'</div>'+(miniSrc?'<img src="'+miniSrc+'" class="m-img" referrerpolicy="no-referrer">':'<span style="font-size:12px;">🏥</span>')+'</div>';
+      const icon = L.divIcon({ html, className: '', iconSize: [86,40], iconAnchor: [43,20] });
+      const m = L.marker(pos, { icon, zIndexOffset: num * 10 }).addTo(layerGroup);
+      m.on('click', (e) => { L.DomEvent.stopPropagation(e); if (activeIdx === i) hideTip(); else openTip(i, pos); });
+    });
+    placeTip();
+  }
+
+  validItems.forEach(({ b, i, lat, lng }) => {
+    const num = i + 1;
+    const color = b.markerColor || DATA.settings.primaryColor || '#0284c7';
+    const miniSrc = b.iconUrl || b.photoUrl || '';
+    const pill = document.createElement('div');
+    pill.className = 'pill';
+    pill.innerHTML = '<span style="width:24px;height:24px;border-radius:50%;background:'+color+';color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:700;">'+num+'</span>'+(miniSrc?'<img src="'+miniSrc+'" style="width:24px;height:24px;border-radius:6px;object-fit:cover;" referrerpolicy="no-referrer">':'')+'<span>'+b.name+'</span>';
+    pill.onclick = () => {
+      map.flyTo([lat, lng], 15);
+      setTimeout(() => { drawMarkers(); openTip(i, posMap[i] || L.latLng(lat, lng)); }, 750);
+    };
+    bar.appendChild(pill);
+  });
+
+  map.on('zoomend moveend move zoom', drawMarkers);
+  function resetView() { hideTip(); if(bounds.length) map.fitBounds(bounds, { paddingTopLeft: [50, 130], paddingBottomRight: [50, 50] }); }
+  resetView();
+</script>
+</body>
+</html>
